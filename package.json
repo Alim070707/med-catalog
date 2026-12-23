@@ -11,9 +11,12 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^6.19.3",
+    "@tailwindcss/postcss": "^4.3.5",
     "bcryptjs": "^3.0.3",
     "next": "16.5.2",
+    "pg": "^8.23.1",
     "prisma": "^6.19.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
@@ -21,6 +24,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
