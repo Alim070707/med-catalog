@@ -2,6 +2,7 @@
 import { prisma } from "../../prisma";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import AdminEditClient from "./AdminEditClient";
 
 export default async function AdminEditPage({ params }: { params: Promise<{ id: string }> }) {
   const c = await cookies();
@@ -19,44 +20,7 @@ export default async function AdminEditPage({ params }: { params: Promise<{ id: 
     <main className="max-w-3xl mx-auto p-4 md:p-8">
       <Link href="/admin" className="text-sm" style={{ color: "var(--accent)" }}>← Назад в админку</Link>
       <h1 className="text-2xl font-bold mt-3 mb-6">{isNew ? "Новая организация" : "Редактирование: " + (org?.name ?? "")}</h1>
-      <form method="post" action="/api/admin/save" className="grid gap-3 p-5 rounded-2xl border" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
-        <input type="hidden" name="id" value={isNew ? "" : id} />
-        <label className="text-sm">Название
-          <input name="name" defaultValue={org?.name ?? ""} required className="border rounded-lg px-3 py-2 w-full mt-1" style={{ borderColor: "var(--border)" }} />
-        </label>
-        <label className="text-sm">Описание
-          <textarea name="description" defaultValue={org?.description ?? ""} className="border rounded-lg px-3 py-2 w-full mt-1" style={{ borderColor: "var(--border)" }} />
-        </label>
-        <div className="grid gap-3 md:grid-cols-2">
-          <label className="text-sm">Тип
-            <select name="typeId" defaultValue={org?.typeId ?? ""} required className="border rounded-lg px-3 py-2 w-full mt-1" style={{ borderColor: "var(--border)" }}>
-              <option value="">Выберите тип</option>
-              {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-          </label>
-          <label className="text-sm">Город
-            <select name="cityId" defaultValue={org?.cityId ?? ""} required className="border rounded-lg px-3 py-2 w-full mt-1" style={{ borderColor: "var(--border)" }}>
-              <option value="">Выберите город</option>
-              {cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </label>
-        </div>
-        <div className="grid gap-3 md:grid-cols-2">
-          <label className="text-sm">Телефон
-            <input name="phone" defaultValue={org?.phone ?? ""} className="border rounded-lg px-3 py-2 w-full mt-1" style={{ borderColor: "var(--border)" }} />
-          </label>
-          <label className="text-sm">Статус
-            <select name="status" defaultValue={org?.status ?? "DRAFT"} className="border rounded-lg px-3 py-2 w-full mt-1" style={{ borderColor: "var(--border)" }}>
-              <option value="DRAFT">Черновик</option>
-              <option value="PUBLISHED">Опубликовано</option>
-              <option value="UNPUBLISHED">Снято с публикации</option>
-            </select>
-          </label>
-        </div>
-        <div>
-          <button type="submit" className="text-white rounded-lg px-5 py-2" style={{ background: "var(--accent)" }}>Сохранить</button>
-        </div>
-      </form>
+      <AdminEditClient id={id} org={org} cities={cities} types={types} />
     </main>
   );
 }
