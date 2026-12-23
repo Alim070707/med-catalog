@@ -1,7 +1,6 @@
 ﻿import Link from "next/link";
 import { prisma } from "../../prisma";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 
 async function save(formData: FormData) {
   "use server";
@@ -13,7 +12,7 @@ async function save(formData: FormData) {
   const phone = formData.get("phone")?.toString() ?? "";
   const status = formData.get("status")?.toString() ?? "DRAFT";
 
-  if (!name || !typeId || !cityId) redirect("/admin/" + (id || "new") + "?error=1");
+  if (!name || !typeId || !cityId) return;
 
   if (id) {
     await prisma.organization.update({
@@ -28,7 +27,6 @@ async function save(formData: FormData) {
   }
 
   revalidatePath("/admin");
-  redirect("/admin");
 }
 
 export default async function AdminEditPage({ params }: { params: Promise<{ id: string }> }) {
