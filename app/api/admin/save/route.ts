@@ -33,5 +33,7 @@ export async function POST(req: Request) {
     });
   }
 
-  return NextResponse.redirect(new URL("/admin", req.url));
+  const res = NextResponse.redirect(new URL("/admin", req.url));
+  res.cookies.set("admin_session", "ok", { httpOnly: true, path: "/" });
+  return res;
 }
