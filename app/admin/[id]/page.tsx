@@ -2,6 +2,7 @@
 import { prisma } from "../../prisma";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 
 async function save(formData: FormData) {
   "use server";
@@ -23,11 +24,14 @@ async function save(formData: FormData) {
       where: { id: Number(id) },
       data: { name, description, typeId, cityId, phone, status: status as any },
     });
+    revalidatePath("/admin/" + id);
   } else {
     const slug = "org-" + Date.now();
-    await prisma.organization.create({
+    const created = await prisma.organization.create({
       data: { name, slug, description, typeId, cityId, phone, status: status as any },
     });
+    revalidatePath("/admin");
+    redirect("/admin/" + created.id);
   }
 
   redirect("/admin");
