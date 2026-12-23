@@ -1,14 +1,10 @@
 ﻿import Link from "next/link";
 import { prisma } from "../../prisma";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 async function save(formData: FormData) {
   "use server";
-  const c = await cookies();
-  if (c.get("admin_session")?.value !== "ok") redirect("/admin/login");
-
   const id = formData.get("id")?.toString();
   const name = formData.get("name")?.toString() ?? "";
   const description = formData.get("description")?.toString() ?? "";
@@ -32,13 +28,10 @@ async function save(formData: FormData) {
   }
 
   revalidatePath("/admin");
-  revalidatePath("/admin/" + (id || "new"));
+  redirect("/admin");
 }
 
 export default async function AdminEditPage({ params }: { params: Promise<{ id: string }> }) {
-  const c = await cookies();
-  if (c.get("admin_session")?.value !== "ok") redirect("/admin/login");
-
   const { id } = await params;
   const isNew = id === "new";
   const org = isNew ? null : await prisma.organization.findUnique({ where: { id: Number(id) }, include: { branches: true } });
