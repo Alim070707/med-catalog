@@ -1,5 +1,5 @@
-﻿import { PrismaClient } from "../app/generated/prisma/client";
-const prisma = new PrismaClient();
+﻿import { prisma } from "./db";
+
 
 const orgs = [
   { name: "Центральная поликлиника (Зонтик)", city: "nalchik", type: "poliklinika", address: "г. Нальчик, ул. Толстого, 142", phone: "+7 938 916-99-99", website: "https://centralclinic.ru", schedule: "Ежедневно 08:00–20:00", desc: "Частная многопрофильная клиника, ОМС и ДМС. Терапевты, кардиологи, неврологи, УЗИ, ЭКГ, анализы." },

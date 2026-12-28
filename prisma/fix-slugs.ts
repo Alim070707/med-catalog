@@ -1,5 +1,5 @@
-﻿import { PrismaClient } from "../app/generated/prisma/client";
-const prisma = new PrismaClient();
+﻿import { prisma } from "./db";
+
 
 async function main() {
   const orgs = await prisma.organization.findMany();

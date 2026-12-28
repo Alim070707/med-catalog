@@ -1,5 +1,5 @@
-﻿import { PrismaClient } from "../app/generated/prisma/client";
-const prisma = new PrismaClient();
+﻿import { prisma } from "./db";
+
 async function main() {
   const res = await prisma.organization.deleteMany({
     where: { name: { contains: "Стоматологическая поликлиника №1" } }

@@ -1,5 +1,5 @@
-﻿import { PrismaClient } from "../app/generated/prisma/client";
-const prisma = new PrismaClient();
+﻿import { prisma } from "./db";
+
 async function main() {
   const city = await prisma.city.findUnique({ where: { slug: "prokhladny" } });
   const type = await prisma.orgType.findUnique({ where: { slug: "stomatologiya" } });

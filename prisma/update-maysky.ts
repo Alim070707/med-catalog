@@ -1,5 +1,5 @@
-﻿import { PrismaClient } from "../app/generated/prisma/client";
-const prisma = new PrismaClient();
+﻿import { prisma } from "./db";
+
 async function main() {
   const org = await prisma.organization.findFirst({ where: { city: { slug: "maysky" } } });
   if (!org) { console.log("Не найдено"); return; }

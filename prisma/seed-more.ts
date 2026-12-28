@@ -1,6 +1,6 @@
-﻿import { PrismaClient } from "../app/generated/prisma/client";
+﻿import { prisma } from "./db";
 
-const prisma = new PrismaClient();
+
 
 const orgs = [
   { name: "Клиника Зонтик", city: "nalchik", type: "diagnosticheskiy-tsentr", desc: "Частная многопрофильная клиника в Нальчике.", address: "г. Нальчик, ул. Толстого, 12" },

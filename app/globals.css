@@ -22,3 +22,22 @@ html, body {
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 * { box-sizing: border-box; }
+
+select {
+  color: var(--fg);
+  background-color: var(--card);
+}
+
+select option {
+  color: var(--fg);
+  background-color: var(--card);
+}
+
+/* Для тёмной темы явно, если переменные не перекрывают */
+.dark select,
+.dark select option,
+[data-theme="dark"] select,
+[data-theme="dark"] select option {
+  color: #f3f4f6;
+  background-color: #1f2937;
+}

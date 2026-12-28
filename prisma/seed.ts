@@ -1,7 +1,49 @@
-import { PrismaClient } from "../app/generated/prisma/client";
+﻿import { prisma } from "./db";
 import bcrypt from "bcryptjs";
 
-const prisma = new PrismaClient();
+type RealOrg = {
+  name: string;
+  slug: string;
+  typeSlug: string;
+  citySlug: string;
+  description?: string;
+  phone?: string;
+  email?: string;
+  website?: string;
+  yandexUrl?: string;
+  sourceInfo?: string;
+  branches: {
+    address: string;
+    phone?: string;
+    schedule?: string;
+    isMain?: boolean;
+  }[];
+  specializations?: string[];
+  services?: string[];
+};
+
+const realOrgs: RealOrg[] = [
+  {
+    name: "Детское поликлиническое отделение № 1",
+    slug: "detskoe-poliklinicheskoe-otdelenie-1",
+    typeSlug: "poliklinika",
+    citySlug: "nalchik",
+    description: "Детское поликлиническое отделение в Нальчике.",
+    phone: "+7 (8662) 42-63-33",
+    yandexUrl: "https://yandex.ru/maps/?text=Нальчик, ул. Головко, 18",
+    sourceInfo: "Яндекс Карты",
+    branches: [
+      {
+        address: "г. Нальчик, ул. Головко, 18",
+        phone: "+7 (8662) 42-63-33, +7 (8662) 42-32-56",
+        schedule: "Пн–Пт 07:00–19:00, Сб 07:00–18:00, Вс выходной",
+        isMain: true,
+      },
+    ],
+    specializations: ["pediatriya"],
+    services: [],
+  },
+];
 
 async function main() {
   // 1. Города КБР
@@ -65,67 +107,83 @@ async function main() {
     create: { login: "admin", passwordHash: hash },
   });
 
-  // 6. Тестовые организации
-  const nalchik = await prisma.city.findUnique({ where: { slug: "nalchik" } });
-  const prokhladny = await prisma.city.findUnique({ where: { slug: "prokhladny" } });
-  const bolnitsa = await prisma.orgType.findUnique({ where: { slug: "bolnitsa" } });
-  const stomat = await prisma.orgType.findUnique({ where: { slug: "stomatologiya" } });
+  // 6. Реальные организации
+  for (const o of realOrgs) {
+    const type = await prisma.orgType.findUnique({ where: { slug: o.typeSlug } });
+    const city = await prisma.city.findUnique({ where: { slug: o.citySlug } });
+    if (!type || !city) {
+      console.warn(`Skipping ${o.name}: type or city not found`);
+      continue;
+    }
 
-  if (nalchik && bolnitsa) {
-    const org1 = await prisma.organization.upsert({
-      where: { slug: "respublikanskaya-klinicheskaya-bolnitsa" },
-      update: {},
+    const org = await prisma.organization.upsert({
+      where: { slug: o.slug },
+      update: {
+        name: o.name,
+        typeId: type.id,
+        cityId: city.id,
+        description: o.description ?? null,
+        phone: o.phone ?? null,
+        email: o.email ?? null,
+        website: o.website ?? null,
+        yandexUrl: o.yandexUrl ?? null,
+        sourceInfo: o.sourceInfo ?? null,
+        lastCheckedAt: new Date(),
+        status: "PUBLISHED",
+      },
       create: {
-        name: "Республиканская клиническая больница",
-        slug: "respublikanskaya-klinicheskaya-bolnitsa",
-        typeId: bolnitsa.id,
-        cityId: nalchik.id,
-        description: "Крупнейшее многопрофильное медицинское учреждение КБР.",
-        phone: "+7 (8662) 42-11-22",
-        email: "info@rkbb.ru",
-        website: "https://rkbb.ru",
-        sourceInfo: "Официальный сайт",
+        name: o.name,
+        slug: o.slug,
+        typeId: type.id,
+        cityId: city.id,
+        description: o.description ?? null,
+        phone: o.phone ?? null,
+        email: o.email ?? null,
+        website: o.website ?? null,
+        yandexUrl: o.yandexUrl ?? null,
+        sourceInfo: o.sourceInfo ?? null,
         lastCheckedAt: new Date(),
         status: "PUBLISHED",
         branches: {
-          create: [
-            { address: "г. Нальчик, ул. Ленина, 12", phone: "+7 (8662) 42-11-22", schedule: "Пн–Пт 8:00–17:00", isMain: true },
-            { address: "г. Нальчик, ул. Кирова, 45", phone: "+7 (8662) 42-11-33", schedule: "Пн–Сб 8:00–16:00", isMain: false },
-          ],
+          create: o.branches.map((b) => ({
+            address: b.address,
+            phone: b.phone ?? null,
+            schedule: b.schedule ?? null,
+            isMain: b.isMain ?? false,
+          })),
         },
       },
     });
-    await prisma.organizationSpecialization.createMany({
-      data: [
-        { organizationId: org1.id, specializationId: (await prisma.specialization.findUnique({ where: { slug: "terapiya" } }))!.id },
-        { organizationId: org1.id, specializationId: (await prisma.specialization.findUnique({ where: { slug: "kardiologiya" } }))!.id },
-      ],
-      skipDuplicates: true,
-    });
-  }
 
-  if (prokhladny && stomat) {
-    await prisma.organization.upsert({
-      where: { slug: "stomatologicheskaya-poliklinika-prokhladny" },
-      update: {},
-      create: {
-        name: "Стоматологическая поликлиника",
-        slug: "stomatologicheskaya-poliklinika-prokhladny",
-        typeId: stomat.id,
-        cityId: prokhladny.id,
-        description: "Стоматологическая помощь взрослым и детям.",
-        phone: "+7 (86631) 2-15-30",
-        status: "PUBLISHED",
-        branches: {
-          create: [{ address: "г. Прохладный, ул. Советская, 5", phone: "+7 (86631) 2-15-30", schedule: "Пн–Пт 8:00–18:00", isMain: true }],
-        },
-      },
-    });
+    for (const s of o.specializations ?? []) {
+      const spec = await prisma.specialization.findUnique({ where: { slug: s } });
+      if (spec) {
+        await prisma.organizationSpecialization.createMany({
+          data: [{ organizationId: org.id, specializationId: spec.id }],
+          skipDuplicates: true,
+        });
+      }
+    }
+
+    for (const s of o.services ?? []) {
+      const serv = await prisma.service.findUnique({ where: { slug: s } });
+      if (serv) {
+        await prisma.organizationService.createMany({
+          data: [{ organizationId: org.id, serviceId: serv.id }],
+          skipDuplicates: true,
+        });
+      }
+    }
   }
 
   console.log("Seed completed");
 }
 
 main()
-  .catch((e) => { console.error(e); process.exit(1); })
-  .finally(async () => { await prisma.$disconnect(); });
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

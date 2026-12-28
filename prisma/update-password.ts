@@ -1,7 +1,7 @@
-﻿import { PrismaClient } from "../app/generated/prisma/client";
+﻿import { prisma } from "./db";
 import bcrypt from "bcryptjs";
 
-const prisma = new PrismaClient();
+
 
 async function main() {
   const hash = await bcrypt.hash("eldarmashina07", 10);
