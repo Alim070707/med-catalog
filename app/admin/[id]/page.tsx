@@ -60,9 +60,6 @@ export default async function AdminEditPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ error?: string }>;
 }) {
-  const c = await cookies();
-  if (c.get("admin_session")?.value !== "ok") redirect("/admin/login");
-
   const { id } = await params;
   const { error } = await searchParams;
   const isNew = id === "new";
