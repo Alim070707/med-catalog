@@ -138,7 +138,7 @@ export default async function BranchesPage({ params }: { params: Promise<{ id: s
             name="phone"
             type="tel"
             placeholder="+7 (8662) 00-00-00"
-            pattern="[0-9+()\-\s]{5,25}"
+            pattern="[0-9+() -]{5,25}"
             title="Введите номер телефона (цифры, +, скобки, дефис, пробел)"
             className="border rounded-lg px-3 py-2 w-full mt-1"
             style={{ borderColor: "var(--border)" }}
