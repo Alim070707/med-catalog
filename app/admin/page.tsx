@@ -1,192 +1,208 @@
-﻿"use client";
-import { useEffect, useState, useMemo, Suspense } from "react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+﻿import Link from "next/link";
+import { prisma } from "../../prisma";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
-type Org = {
-  id: number;
-  name: string;
-  slug: string;
-  status: "DRAFT" | "PUBLISHED" | "UNPUBLISHED";
-  phone?: string | null;
-  type?: { name: string };
-  city?: { name: string };
-};
+async function save(formData: FormData) {
+  "use server";
 
-const statusMeta: Record<string, { label: string; bg: string; color: string }> = {
-  PUBLISHED: { label: "Опубликовано", bg: "#dcfce7", color: "#166534" },
-  DRAFT: { label: "Черновик", bg: "#f3f4f6", color: "#374151" },
-  UNPUBLISHED: { label: "Снято с публикации", bg: "#fee2e2", color: "#991b1b" },
-};
+  const id = formData.get("id")?.toString();
+  const name = formData.get("name")?.toString().trim() ?? "";
+  const description = formData.get("description")?.toString().trim() ?? "";
+  const typeId = Number(formData.get("typeId"));
+  const cityId = Number(formData.get("cityId"));
+  const rawPhone = formData.get("phone")?.toString() ?? "";
+  const phone = rawPhone.replace(/[^\d+()\-\s]/g, "").trim();
+  const status = formData.get("status")?.toString() ?? "DRAFT";
 
-function AdminPageInner() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const toast = searchParams.get("toast");
+  const errors: string[] = [];
+  if (!name) errors.push("название");
+  if (!typeId) errors.push("тип организации");
+  if (!cityId) errors.push("город");
 
-  const [orgs, setOrgs] = useState<Org[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [q, setQ] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  if (status === "PUBLISHED") {
+    if (id) {
+      const branchesCount = await prisma.branch.count({ where: { organizationId: Number(id) } });
+      if (branchesCount === 0) errors.push("хотя бы один адрес (филиал)");
+    } else {
+      errors.push("хотя бы один адрес (сначала сохраните черновик, затем добавьте филиал)");
+    }
+  }
 
-  useEffect(() => {
-    fetch("/api/admin/list")
-      .then((r) => {
-        if (r.status === 401) {
-          router.replace("/admin/login");
-          return null;
-        }
-        return r.json();
-      })
-      .then((data) => {
-        if (data) setOrgs(data);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, [router]);
+  if (errors.length > 0) {
+    const msg = encodeURIComponent("Не заполнены обязательные поля: " + errors.join(", "));
+    redirect("/admin/" + (id || "new") + "?error=" + msg);
+  }
 
-  const filtered = useMemo(() => {
-    const query = q.trim().toLowerCase();
-    return orgs.filter((o) => {
-      const matchQ = !query || o.name.toLowerCase().includes(query);
-      const matchS = statusFilter === "ALL" || o.status === statusFilter;
-      return matchQ && matchS;
+  if (id) {
+    await prisma.organization.update({
+      where: { id: Number(id) },
+      data: { name, description, typeId, cityId, phone, status: status as any },
     });
-  }, [orgs, q, statusFilter]);
+  } else {
+    const slug = "org-" + Date.now();
+    await prisma.organization.create({
+      data: { name, slug, description, typeId, cityId, phone, status: status as any },
+    });
+  }
 
-  const counts = useMemo(() => {
-    return {
-      total: orgs.length,
-      published: orgs.filter((o) => o.status === "PUBLISHED").length,
-      draft: orgs.filter((o) => o.status === "DRAFT").length,
-      unpublished: orgs.filter((o) => o.status === "UNPUBLISHED").length,
-    };
-  }, [orgs]);
-
-  if (loading) return <main className="p-8">Загрузка...</main>;
-
-  return (
-    <main className="max-w-5xl mx-auto p-4 md:p-8">
-      {toast && (
-        <div
-          className="mb-4 rounded-xl px-4 py-3 text-sm"
-          style={{ background: "#dcfce7", color: "#166534" }}
-        >
-          {toast}
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <h1 className="text-3xl font-bold">Админ-панель</h1>
-        <Link
-          href="/admin/new"
-          className="text-white rounded-lg px-4 py-2 inline-block"
-          style={{ background: "var(--accent)" }}
-        >
-          + Добавить организацию
-        </Link>
-      </div>
-
-      {/* Дашборд */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        <div className="rounded-xl border p-4" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
-          <p className="text-2xl font-bold">{counts.total}</p>
-          <p className="text-sm" style={{ color: "var(--muted)" }}>Всего организаций</p>
-        </div>
-        <div className="rounded-xl border p-4" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
-          <p className="text-2xl font-bold" style={{ color: "#166534" }}>{counts.published}</p>
-          <p className="text-sm" style={{ color: "var(--muted)" }}>Опубликовано</p>
-        </div>
-        <div className="rounded-xl border p-4" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
-          <p className="text-2xl font-bold" style={{ color: "#374151" }}>{counts.draft}</p>
-          <p className="text-sm" style={{ color: "var(--muted)" }}>Черновики</p>
-        </div>
-        <div className="rounded-xl border p-4" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
-          <p className="text-2xl font-bold" style={{ color: "#991b1b" }}>{counts.unpublished}</p>
-          <p className="text-sm" style={{ color: "var(--muted)" }}>Снято с публикации</p>
-        </div>
-      </div>
-
-      {/* Поиск и фильтр по статусу */}
-      <div className="flex flex-wrap gap-3 mb-4">
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Поиск по названию..."
-          className="border rounded-lg px-3 py-2 flex-1 min-w-[220px]"
-          style={{ borderColor: "var(--border)" }}
-        />
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="border rounded-lg px-3 py-2"
-          style={{ borderColor: "var(--border)" }}
-        >
-          <option value="ALL">Все статусы</option>
-          <option value="PUBLISHED">Опубликовано</option>
-          <option value="DRAFT">Черновик</option>
-          <option value="UNPUBLISHED">Снято с публикации</option>
-        </select>
-      </div>
-
-      <p className="text-sm mb-2" style={{ color: "var(--muted)" }}>Найдено: {filtered.length}</p>
-
-      <ul className="grid gap-3">
-        {filtered.map((o) => {
-          const meta = statusMeta[o.status] ?? statusMeta.DRAFT;
-          return (
-            <li
-              key={o.id}
-              className="border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-              style={{ background: "var(--card)", borderColor: "var(--border)" }}
-            >
-              <div className="min-w-0">
-                <p className="font-semibold break-words">{o.name}</p>
-                <p className="text-sm" style={{ color: "var(--muted)" }}>
-                  {o.type?.name} · {o.city?.name}
-                </p>
-                <span
-                  className="inline-block mt-1 text-xs px-2 py-0.5 rounded-full"
-                  style={{ background: meta.bg, color: meta.color }}
-                >
-                  {meta.label}
-                </span>
-              </div>
-              <div className="flex shrink-0 items-center gap-4 self-start sm:self-center">
-                <Link href={"/admin/" + o.id} className="underline" style={{ color: "var(--accent)" }}>
-                  Редактировать
-                </Link>
-                <Link href={"/organizations/" + o.slug} target="_blank" className="underline text-sm" style={{ color: "var(--muted)" }}>
-                  Предпросмотр
-                </Link>
-                <button
-                  onClick={async () => {
-                    if (!confirm("Удалить организацию «" + o.name + "»?")) return;
-                    await fetch("/api/admin/delete?id=" + o.id, { method: "DELETE" });
-                    setOrgs(orgs.filter((x) => x.id !== o.id));
-                  }}
-                  className="underline text-sm"
-                  style={{ color: "#dc2626" }}
-                >
-                  Удалить
-                </button>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-
-      {filtered.length === 0 && (
-        <p className="mt-6" style={{ color: "var(--muted)" }}>Ничего не найдено.</p>
-      )}
-    </main>
-  );
+  revalidatePath("/admin");
+  redirect("/admin?toast=" + encodeURIComponent("Сохранено: " + name));
 }
 
-export default function AdminPage() {
+export default async function AdminEditPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { id } = await params;
+  const { error } = await searchParams;
+  const isNew = id === "new";
+  const org = isNew
+    ? null
+    : await prisma.organization.findUnique({ where: { id: Number(id) }, include: { branches: true } });
+
+  const [cities, types] = await Promise.all([
+    prisma.city.findMany({ orderBy: { name: "asc" } }),
+    prisma.orgType.findMany({ orderBy: { name: "asc" } }),
+  ]);
+
   return (
-    <Suspense fallback={<main className="p-8">Загрузка...</main>}>
-      <AdminPageInner />
-    </Suspense>
+    <main className="max-w-3xl mx-auto p-4 md:p-8">
+      <Link href="/admin" className="text-sm" style={{ color: "var(--accent)" }}>
+        ← Назад в админку
+      </Link>
+
+      <h1 className="text-2xl font-bold mt-3 mb-6">
+        {isNew ? "Новая организация" : "Редактирование: " + (org?.name ?? "")}
+      </h1>
+
+      {error && (
+        <div
+          className="mb-4 rounded-xl px-4 py-3 text-sm"
+          style={{ background: "#fee2e2", color: "#991b1b" }}
+        >
+          {error}
+        </div>
+      )}
+
+      <form
+        action={save}
+        className="grid gap-3 p-5 rounded-2xl border"
+        style={{ background: "var(--card)", borderColor: "var(--border)" }}
+      >
+        <input type="hidden" name="id" value={isNew ? "" : id} />
+
+        <label className="text-sm">
+          Название
+          <input
+            name="name"
+            defaultValue={org?.name ?? ""}
+            required
+            className="border rounded-lg px-3 py-2 w-full mt-1"
+            style={{ borderColor: "var(--border)" }}
+          />
+        </label>
+
+        <label className="text-sm">
+          Описание
+          <textarea
+            name="description"
+            defaultValue={org?.description ?? ""}
+            className="border rounded-lg px-3 py-2 w-full mt-1"
+            style={{ borderColor: "var(--border)" }}
+          />
+        </label>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="text-sm">
+            Тип
+            <select
+              name="typeId"
+              defaultValue={org?.typeId ?? ""}
+              required
+              className="border rounded-lg px-3 py-2 w-full mt-1"
+              style={{ borderColor: "var(--border)" }}
+            >
+              <option value="">Выберите тип</option>
+              {types.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="text-sm">
+            Город
+            <select
+              name="cityId"
+              defaultValue={org?.cityId ?? ""}
+              required
+              className="border rounded-lg px-3 py-2 w-full mt-1"
+              style={{ borderColor: "var(--border)" }}
+            >
+              <option value="">Выберите город</option>
+              {cities.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="text-sm">
+            Телефон
+            <input
+              name="phone"
+              type="tel"
+              defaultValue={org?.phone ?? ""}
+              placeholder="+7 (8662) 00-00-00"
+              pattern="[0-9+()\-\s]{5,25}"
+              title="Введите номер телефона (цифры, +, скобки, дефис, пробел)"
+              className="border rounded-lg px-3 py-2 w-full mt-1"
+              style={{ borderColor: "var(--border)" }}
+            />
+          </label>
+
+          <label className="text-sm">
+            Статус
+            <select
+              name="status"
+              defaultValue={org?.status ?? "DRAFT"}
+              className="border rounded-lg px-3 py-2 w-full mt-1"
+              style={{ borderColor: "var(--border)" }}
+            >
+              <option value="DRAFT">Черновик</option>
+              <option value="PUBLISHED">Опубликовано</option>
+              <option value="UNPUBLISHED">Снято с публикации</option>
+            </select>
+          </label>
+        </div>
+
+        {org && (
+          <div className="text-sm" style={{ color: "var(--muted)" }}>
+            Филиалов: {org.branches.length}.{" "}
+            <Link href={"/admin/" + org.id + "/branches"} className="underline" style={{ color: "var(--accent)" }}>
+              Управлять филиалами
+            </Link>
+          </div>
+        )}
+
+        <div>
+          <button
+            type="submit"
+            className="text-white rounded-lg px-5 py-2"
+            style={{ background: "var(--accent)" }}
+          >
+            Сохранить
+          </button>
+        </div>
+      </form>
+    </main>
   );
 }
