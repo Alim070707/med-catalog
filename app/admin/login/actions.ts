@@ -12,6 +12,11 @@ export async function login(formData: FormData) {
   const ok = await bcrypt.compare(password, user.passwordHash);
   if (!ok) redirect("/admin/login?error=1");
   const c = await cookies();
-  c.set("admin_session", "ok", { httpOnly: true, path: "/" });
+  c.set("admin_session", "ok", {
+    httpOnly: true,
+    path: "/",
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+  });
   redirect("/admin");
 }
